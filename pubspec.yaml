@@ -4,7 +4,7 @@ description: >-
   any PC/SC reader on Windows today (ACR1552, ACR1252, ACR122U, ...), with
   Android, iOS, macOS and Linux planned behind the same API. Typed tag models,
   nested JSON data, card UID, safe writing and built-in diagnostics.
-version: 0.3.0
+version: 0.4.1
 homepage: https://github.com/amollokhande1234/universal_nfc
 repository: https://github.com/amollokhande1234/universal_nfc
 environment:
