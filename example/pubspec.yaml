@@ -1,0 +1,17 @@
+name: universal_nfc_example
+description: Shows reader status, tag data, writing and diagnostics with universal_nfc.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.3.0
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  universal_nfc:
+    path: ../
+
+flutter:
+  uses-material-design: true

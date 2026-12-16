@@ -1,7 +1,35 @@
+## 1.0.0
+
+- **Android support in the same package.** `UniversalNfc()` now picks the backend by platform:
+  Windows uses PC/SC (unchanged), Android uses an external USB-C reader first and the phone's
+  built-in NFC as the fallback.
+- New `source:` option: `NfcSource.auto` (default), `NfcSource.builtIn`, `NfcSource.external`.
+- Auto mode switches by itself: plug the USB reader in and it takes over; unplug it and the
+  built-in NFC takes over again. Phones without NFC work with a reader.
+- Fail-soft: a phone with no NFC and no USB host never throws; `isAvailable()` is false,
+  `probeStatus` says why, `diagnose()` explains how to fix it.
+- `ProbeStatus.nfcDisabled` and `UniversalNfc.openNfcSettings()` for a phone whose NFC is switched off.
+- `UniversalNfc.activeSource` and `ReaderConnected.source` tell which reader is in use.
+- Android USB permission prompt handled (once per plug-in, with `AndroidBackend.retryPermission()`).
+- Android manifest: NFC permission and optional NFC / USB host features are merged automatically.
+- **Breaking for non-Flutter projects:** the package now depends on the Flutter SDK (it contains an
+  Android plugin). Flutter apps are unaffected. Run tests with `flutter test`.
+- Windows code path unchanged.
+- A `switch` over `ProbeStatus` without a default needs the new case.
+
+## 0.5.0
+
+- `ApduTagIo`: reading and safe writing of Type 2 tags over any transport (`ApduTransmit`). It is
+  what the new Android USB backend (`universal_nfc_android`) uses; works with any backend you write.
+- `package:universal_nfc/testing.dart` with `FakeType2Tag`: an in-memory NTAG for hardware-free tests.
+- `ProbeStatus.permissionRequired` (Android: the user has not allowed USB access yet).
+- New tests for reading/writing against the fake tag.
+- A `switch` over `ProbeStatus` without a default needs the new case.
+
 ## 0.4.1
 
 - Fix: `UniversalNfc.setProbe` now compiles (type promotion from `Object`).
-- Fix: `NfcProbeConfig.milliseconds` / `.seconds` are valid `const` constructors.
+- Fix: `NfcProbeConfig.milliseconds` / `.seconds` are regular (non-`const`) constructors, so they compile. Write `NfcProbeConfig.seconds(2)`, without `const`.
 - README rewritten: probe statuses and interval, events table, development commands.
 
 ## 0.4.0

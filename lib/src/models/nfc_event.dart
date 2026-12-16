@@ -1,6 +1,7 @@
 import '../codec/hex.dart';
 import 'nfc_data.dart';
 import 'nfc_probe_status.dart';
+import 'nfc_source.dart';
 import 'nfc_tag_model.dart';
 
 /// Overall state of the reader, for showing status in the UI.
@@ -46,8 +47,12 @@ final class NfcStateChanged extends NfcEvent {
 
 /// A reader was plugged in / became usable.
 final class ReaderConnected extends NfcEvent {
-  const ReaderConnected(this.readerName, {this.profileId});
+  const ReaderConnected(this.readerName, {this.profileId, this.source});
   final String readerName;
+
+  /// Android: [NfcSource.builtIn] for the phone's chip, [NfcSource.external]
+  /// for a USB reader. Null when not known (Windows).
+  final NfcSource? source;
 
   /// Which reader profile was applied (Windows), e.g. "acr1552".
   final String? profileId;

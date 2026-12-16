@@ -2,7 +2,9 @@ import 'dart:io' show Platform;
 
 import '../codec/nfc_tag_codec.dart';
 import '../models/nfc_probe_config.dart';
+import '../models/nfc_source.dart';
 import '../nfc_logger.dart';
+import 'android/android_backend.dart';
 import 'nfc_backend.dart';
 import 'pcsc/pcsc_backend.dart';
 import 'pcsc/reader_profile.dart';
@@ -15,6 +17,7 @@ NfcBackend createPlatformBackend({
   required List<ReaderProfile> readerProfiles,
   required bool allowAnyReader,
   NfcProbeConfig probe = const NfcProbeConfig(),
+  NfcSource source = NfcSource.auto,
   NfcLogger? logger,
 }) {
   if (Platform.isWindows) {
@@ -27,9 +30,11 @@ NfcBackend createPlatformBackend({
     );
   }
   if (Platform.isAndroid) {
-    return UnimplementedBackend(
-      platform: 'Android',
-      hint: 'Planned: the phone NFC chip through an Android backend.',
+    return AndroidBackend(
+      source: source,
+      codec: codec,
+      probe: probe,
+      logger: logger,
     );
   }
   if (Platform.isIOS) {

@@ -1,23 +1,35 @@
 name: universal_nfc
 description: >-
-  One API to read and write NFC tags from a desktop or mobile app. Works with
-  any PC/SC reader on Windows today (ACR1552, ACR1252, ACR122U, ...), with
-  Android, iOS, macOS and Linux planned behind the same API. Typed tag models,
-  nested JSON data, card UID, safe writing and built-in diagnostics.
-version: 0.4.1
-homepage: https://github.com/amollokhande1234/universal_nfc
-repository: https://github.com/amollokhande1234/universal_nfc
+  One API to read and write NFC tags from a Flutter app. Windows (any PC/SC
+  reader) and Android (external USB-C reader first, the phone's built-in NFC as
+  the fallback), picked automatically. Typed tag models, nested JSON data, card
+  UID, safe writing and built-in diagnostics.
+version: 1.0.0
+# Platforms shown on pub.dev. Keys only, no values here.
+platforms:
+  android:
+  windows:
+
 environment:
   sdk: ^3.3.0
+  flutter: ">=3.19.0"
 
 dependencies:
+  flutter:
+    sdk: flutter
   ffi: ^2.1.0
   # Use the SAME win32 version your app already uses, so the SCard* signatures match.
   win32: ^5.5.0
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   lints: ^4.0.0
-  test: ^1.25.0
 
-platforms:
-  windows:
+flutter:
+  plugin:
+    platforms:
+      # Only Android has native code. Windows uses pure Dart + FFI (no plugin needed).
+      android:
+        package: com.universalnfc.universal_nfc
+        pluginClass: UniversalNfcPlugin

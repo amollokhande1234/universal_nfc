@@ -3,8 +3,8 @@
 ///
 /// ```dart
 /// UniversalNfc(probe: const NfcProbeConfig());                // default, 200 ms
-/// UniversalNfc(probe: const NfcProbeConfig.milliseconds(100)); // faster
-/// UniversalNfc(probe: const NfcProbeConfig.seconds(2));        // gentler
+/// UniversalNfc(probe: NfcProbeConfig.milliseconds(100));       // faster
+/// UniversalNfc(probe: NfcProbeConfig.seconds(2));              // gentler
 /// UniversalNfc(probe: const NfcProbeConfig.off());             // regular 1 s scan only
 /// ```
 class NfcProbeConfig {
@@ -13,26 +13,32 @@ class NfcProbeConfig {
     this.interval = const Duration(milliseconds: 200),
   });
 
-  /// Check every [milliseconds].
+  /// Check every [milliseconds]. Not `const`: write `NfcProbeConfig.milliseconds(100)`.
   NfcProbeConfig.milliseconds(int milliseconds)
       : enabled = true,
         interval = Duration(milliseconds: milliseconds);
 
-  /// Check every [seconds].
+  /// Check every [seconds]. Not `const`: write `NfcProbeConfig.seconds(2)`.
   NfcProbeConfig.seconds(int seconds)
       : enabled = true,
         interval = Duration(seconds: seconds);
 
-  /// No fast probe.
+  /// No fast probe. Readers are still found by the regular scan (every second).
   const NfcProbeConfig.off()
       : enabled = false,
         interval = const Duration(milliseconds: 200);
 
+  /// The probe runs only when true.
   final bool enabled;
+
+  /// Time between checks, as requested.
   final Duration interval;
 
+  /// Shortest interval that is allowed; anything faster is raised to this so
+  /// the check cannot hog the CPU.
   static const Duration minInterval = Duration(milliseconds: 50);
 
+  /// [interval] after applying [minInterval].
   Duration get effectiveInterval =>
       interval < minInterval ? minInterval : interval;
 

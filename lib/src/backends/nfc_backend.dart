@@ -1,6 +1,7 @@
 import '../models/nfc_data.dart';
 import '../models/nfc_diagnostics.dart';
 import '../models/nfc_probe_status.dart';
+import '../models/nfc_source.dart';
 import '../models/nfc_write_result.dart';
 
 /// Low-level events a backend reports. [UniversalNfc] turns them into the
@@ -11,9 +12,10 @@ sealed class BackendEvent {
 }
 
 final class ReaderAttached extends BackendEvent {
-  const ReaderAttached(this.readerName, {this.profileId});
+  const ReaderAttached(this.readerName, {this.profileId, this.source});
   final String readerName;
   final String? profileId;
+  final NfcSource? source;
 }
 
 final class ReaderDetached extends BackendEvent {

@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Built-in NFC. A normal permission: no prompt for the user. -->
+    <uses-permission android:name="android.permission.NFC" />
+
+    <!-- Both features are optional, so the app still installs on phones without
+         an NFC chip or without USB host. The package reports what is missing at
+         runtime instead of the Play Store hiding the app. -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+</manifest>

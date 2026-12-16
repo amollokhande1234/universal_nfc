@@ -1,161 +1,197 @@
 # universal_nfc
 
-One API to **read and write NFC tags** from a desktop or mobile app.
+One API to **read and write NFC tags** from a Flutter app on **Windows** and **Android**. It picks the right reader by itself and never breaks your app if there is no NFC.
 
-- Works today with **any PC/SC reader on Windows** (ACR1552, ACR1252, ACR122U, and others through a generic profile).
-- Android, iOS, macOS and Linux plug into the **same API** (see [Roadmap](#roadmap)).
+| Platform | What it uses                                                                             | Automatically |
+| -------- | ---------------------------------------------------------------------------------------- | ------------- |
+| Windows  | Any PC/SC reader (ACR1552, ACR1252, ACR122U, others)                                     | yes           |
+| Android  | An **external USB-C reader** if one is connected, otherwise the **phone's built-in NFC** | yes           |
+
+- Phones **without an NFC chip** work with a USB-C reader.
+- Phones **with** NFC work without any reader.
+- Plug a reader in or out while the app runs: it switches by itself.
+- No NFC at all, NFC switched off, no permission: the app keeps running and tells you why.
 - Tag data becomes **typed Dart objects** through models you define.
-- Nested JSON, card UID, raw bytes, safe writing, **instant reader detection** and a built-in **health check**.
 
----
-
-## Features
-
-| Feature                     | What it gives you                                                                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Reader hot-plug             | Start the app first, plug the reader in later; it connects by itself. Unplug it and you are told within about 200 ms.      |
-| Probe statuses and interval | Know why there is no reader (none plugged in, service stopped) and choose how often it checks, in milliseconds or seconds. |
-| Full lifecycle events       | Reader connected / disconnected, tag detected / read / removed / written, state changes, failures.                         |
-| Typed models                | Describe a tag type once; the reader turns tag data into your own object. Add or remove models at any time.                |
-| Safe by design              | Unknown, blank or corrupt tags become events, never crashes. A model that throws is caught.                                |
-| Rich data                   | Key-values, nested objects, lists, numbers, booleans, text in any language.                                                |
-| Card UID and raw bytes      | Every read event carries `uid`, `rawBytes` and `rawHex`.                                                                   |
-| Safe writing                | Capacity check, keeps control TLVs, never locks, writes the header last, reads back to verify.                             |
-| Reader profiles             | Add support for another reader model with one small profile.                                                               |
-| Pluggable layers            | Swap the backend (hardware), the codec (card layout) or the models (meaning) independently.                                |
-| Diagnostics                 | `diagnose()` says what is wrong on this laptop and how to fix it.                                                          |
-| Fails soft                  | On a platform without a backend, `isAvailable()` is false and the app keeps running.                                       |
-
-## Platform support
-
-| Platform      | Status  | How                            |
-| ------------- | ------- | ------------------------------ |
-| Windows 10/11 | Working | PC/SC (`winscard.dll`) via FFI |
-| Android       | Planned | Phone NFC chip                 |
-| iOS           | Planned | Core NFC                       |
-| macOS         | Planned | Built-in PC/SC framework       |
-| Linux         | Planned | `pcscd` + `libpcsclite`        |
-
-Tags: NFC Forum **Type 2** tags (NTAG213 / 215 / 216, MIFARE Ultralight) holding NDEF text with JSON. Other tag families can be added through a codec.
-
-## Install
-
-```
-dart pub add universal_nfc        # Dart
-flutter pub add universal_nfc     # Flutter
-```
-
-or in `pubspec.yaml`:
-
-```yaml
-dependencies:
-  universal_nfc: ^0.4.1
-```
-
-The package depends on `win32` and `ffi`. If your app already uses `win32`, keep the versions compatible.
-
----
-
-## Understand it in one minute
-
-```
- hardware ──► BACKEND ──► CODEC ──► data {ind:2, sub:1} ──► MODEL ──► typed object ──► your app
- (reader)    how a        how data    key / value map       what the     IndustryTag
-             reader       is laid                           data MEANS
-             connects     out on the
-                          card
-```
-
-| Layer          | Question                          | Default                            | To extend               |
-| -------------- | --------------------------------- | ---------------------------------- | ----------------------- |
-| Backend        | How do I talk to this reader?     | `PcscBackend` (Windows)            | implement `NfcBackend`  |
-| Reader profile | What does this reader model need? | ACR1552, ACR1252, ACR122U, generic | add a `ReaderProfile`   |
-| Codec          | How is data stored on the card?   | NDEF Text record with JSON         | implement `NfcTagCodec` |
-| Model          | What does the data mean?          | none, you register yours           | `NfcTagModel`           |
-
-### What happens on one tap
-
-1. The reader layer sees a card and emits `TagDetected`.
-2. It reads the card UID and the memory (the tag tells the reader how big it is).
-3. The codec decodes the memory into data.
-4. The model registry picks a model:
-   - the tag names one (`{"m":"industry",...}`), or
-   - the model whose `requiredKeys` are all present (most specific wins).
-5. The model's `parse` builds your object and you get `TagRead`.
-
-When a step fails you get an event instead: `UnknownTag` (no model fits, raw data included) or `TagUnreadable` (error message included). The reader keeps running either way.
-
-### How it detects things
-
-| What                    | How                                                                | How often                                                                   |
-| ----------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Reader plugged in / out | the fast probe's answer changes, then the reader list is rescanned | about 200 ms by default, configurable (full scan every 1 s as a safety net) |
-| Tag placed              | asks the reader for its card state                                 | every 250 ms                                                                |
-| Tag removed             | no card, confirmed after 400 ms so a flicker is not a removal      | 400 ms debounce                                                             |
-
-### States
-
-`idle` -> `waitingForReader` -> `listening` -> `tagPresent`, and back. `nfc.state` and `nfc.states` expose them for a status badge.
+> **Requires Flutter.** The package contains an Android plugin, so it needs the Flutter SDK (use `flutter test`, not `dart test`). Windows code is pure Dart + FFI and works as before.
 
 ---
 
 ## Quick start
 
+```yaml
+dependencies:
+  universal_nfc: ^1.0.0
+```
+
 ```dart
 import 'package:universal_nfc/universal_nfc.dart';
 
-final nfc = UniversalNfc();
+final nfc = UniversalNfc(models: [industryModel]);   // same code on Windows and Android
 
 nfc.events.listen((event) {
   switch (event) {
-    case TagRead(:final value):      print('Tag: $value');
-    case UnknownTag(:final fields):  print('Raw data: $fields');
-    case TagRemoved():               print('Removed');
-    case ReaderDisconnected():       print('Reader unplugged');
-    default:                         break;
+    case TagRead(:final value):  print('Tag: $value');
+    case TagRemoved():           print('Removed');
+    default:                     break;
   }
 });
 
-await nfc.start();   // fine even if no reader is plugged in yet
-// ...
-await nfc.dispose();
+await nfc.start();   // never throws because a device has no NFC
 ```
 
-Always keep a `default:` branch in `switch (event)`; new event types are added in minor releases.
+That is all. Nothing platform specific is needed in your code.
 
-### Print everything coming from a card
+## Which reader is used (Android)
+
+`source:` decides. The default `auto` is what you want in most apps.
 
 ```dart
-final nfc = UniversalNfc(logger: print);
-nfc.events.listen(print);
-await nfc.start();
+UniversalNfc();                              // auto (default)
+UniversalNfc(source: NfcSource.external);    // only the USB-C reader
+UniversalNfc(source: NfcSource.builtIn);     // only the phone's NFC
 ```
 
-A tag with `{"ind":"2","sub":"1"}` prints roughly:
+| `source`   | Behaviour                                                                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`     | 1. USB-C reader if connected and allowed. 2. Otherwise the phone's built-in NFC. 3. Otherwise wait and report why. Switches automatically when a reader is plugged in or unplugged. |
+| `external` | Only a USB reader. Right for phones with no NFC, or when you always want the reader.                                                                                                |
+| `builtIn`  | Only the phone's NFC chip.                                                                                                                                                          |
+
+On Windows `source` has no effect; readers are always PC/SC.
+
+```dart
+nfc.activeSource;   // NfcSource.external, NfcSource.builtIn, or null
+nfc.readerName;     // "ACS ACR1552 USB Reader" or "Built-in NFC"
+// events: ReaderConnected(readerName, source: ...), ReaderDisconnected
+```
+
+### What `auto` does, step by step
 
 ```
-ReaderConnected(ACS ACR1552 ...)
-TagDetected
-UnknownTag({ind: 2, sub: 1}, uid: 04A1B2C3D4E580)
-TagRemoved
+start()
+  │
+  ├─ USB-C reader connected?
+  │      ├─ yes, allowed ──► use it
+  │      └─ yes, not allowed yet ──► show the Android prompt once; use built-in NFC meanwhile
+  │
+  ├─ no reader ──► phone has NFC and it is on? ──► use built-in NFC
+  │
+  └─ nothing usable ──► keep waiting, report the reason (never throws)
+        no NFC chip · NFC switched off · no reader · permission needed · no USB host
+
+reader plugged in later ──► switches to it      reader unplugged ──► back to built-in NFC
 ```
+
+## Never breaking the app
+
+| Situation                                  | What happens                                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Phone has no NFC and no USB host           | `isAvailable()` is false, `start()` does not throw, `probeStatus` is `unsupported`                           |
+| NFC is switched off                        | `probeStatus` is `nfcDisabled`; `await nfc.openNfcSettings()` opens the settings; it connects once NFC is on |
+| USB reader not allowed by the user         | `permissionRequired`; the built-in NFC is used meanwhile; `AndroidBackend.retryPermission()` asks again      |
+| Reader unplugged while reading             | `TagRemoved` + `ReaderDisconnected`, then it falls back or waits                                             |
+| Plugin missing (e.g. after a hot restart)  | Every call answers "nothing" instead of throwing                                                             |
+| A tag nobody understands, or a corrupt one | `UnknownTag` / `TagUnreadable`, never a crash                                                                |
+
+```dart
+if (!await nfc.isAvailable()) {
+  print((await nfc.diagnose()).report());   // plain-language reason and fix
+}
+```
+
+## Android setup
+
+Nothing to add. The package merges this into your app's manifest:
+
+```xml
+<uses-permission android:name="android.permission.NFC" />
+<uses-feature android:name="android.hardware.nfc" android:required="false" />
+<uses-feature android:name="android.hardware.usb.host" android:required="false" />
+```
+
+Both features are optional, so the app still installs on phones without NFC or without USB host.
+
+Notes:
+
+- **Built-in NFC** works while your app is in the foreground (Android rule).
+- **USB-C reader** needs a phone with USB host (OTG), a USB-C or OTG cable, and a reader that follows the USB smart card (CCID) standard, such as the ACR1552. If it disconnects, use a powered hub.
+- The first time a reader is plugged in, Android shows "Allow access to the USB device?". The user taps OK.
+
+Optional: open your app when the reader is plugged in and remember the choice. In your `AndroidManifest.xml`, inside the main `<activity>`:
+
+```xml
+<intent-filter>
+    <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/>
+</intent-filter>
+<meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+           android:resource="@xml/device_filter"/>
+```
+
+and `android/app/src/main/res/xml/device_filter.xml`:
+
+```xml
+<resources><usb-device class="11"/></resources>
+```
+
+## Reader status
+
+```dart
+nfc.probeStatus;                        // latest
+nfc.probeStatuses.listen((s) { ... });  // every change
+```
+
+| `ProbeStatus`        | Meaning                            | What to do                                      |
+| -------------------- | ---------------------------------- | ----------------------------------------------- |
+| `unknown`            | Not checked yet                    | wait                                            |
+| `readerPresent`      | A reader is connected              | nothing                                         |
+| `noReader`           | Works, but no reader               | connect a USB-C reader (or use the phone's NFC) |
+| `nfcDisabled`        | The phone's NFC is switched off    | `openNfcSettings()`                             |
+| `permissionRequired` | USB access not allowed yet         | accept the prompt, or `retryPermission()`       |
+| `serviceUnavailable` | Windows Smart Card service stopped | start "Smart Card" in `services.msc`            |
+| `unsupported`        | No way to read NFC on this device  | use another device                              |
+| `error`              | The check itself failed            | see `diagnose()`                                |
+
+Windows also has a fast reader probe: `UniversalNfc(probe: NfcProbeConfig.milliseconds(100))`, `.seconds(2)` or `const NfcProbeConfig.off()`, changeable at runtime with `nfc.setProbe(...)`. On Android the same setting controls how often readers are looked for.
+
+## How it works inside
+
+```
+ hardware ──► BACKEND ──► CODEC ──► data {ind:2, sub:1} ──► MODEL ──► typed object ──► your app
+```
+
+| Layer          | Question                          | Default                                             | To extend               |
+| -------------- | --------------------------------- | --------------------------------------------------- | ----------------------- |
+| Backend        | How do I talk to the reader?      | `PcscBackend` (Windows), `AndroidBackend` (Android) | implement `NfcBackend`  |
+| Reader profile | What does this PC/SC reader need? | ACR1552, ACR1252, ACR122U, generic                  | add a `ReaderProfile`   |
+| Codec          | How is data stored on the tag?    | NDEF Text record with JSON                          | implement `NfcTagCodec` |
+| Model          | What does the data mean?          | none, you register yours                            | `NfcTagModel`           |
+
+On Android, Dart does all the work (watching readers and tags, reading, writing). The Kotlin side only moves bytes: USB smart card (CCID) messages for the USB reader, and raw NFC-A commands for the built-in chip. The built-in chip's commands are translated to the standard ones (`Type2ApduTranslator`), so **both readers share the same, tested read/write code**.
+
+### What happens on one tap
+
+1. `TagDetected`; the reader reads the UID and the tag memory (the tag reports its own size).
+2. The codec turns the memory into data.
+3. The model registry picks a model: the one the tag names (`{"m":"industry"}`), or the one whose required keys are all present (most specific wins).
+4. The model builds your object: `TagRead`. If anything fails: `UnknownTag` or `TagUnreadable`.
 
 ## Events
 
-| Event                                    | When                                                              |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| `NfcStateChanged`                        | the reader state changed                                          |
-| `ReaderConnected` / `ReaderDisconnected` | a reader was plugged in / unplugged                               |
-| `ReaderProbeChanged`                     | the probe status changed (see below)                              |
-| `TagDetected`                            | a tag touched the reader; reading started                         |
-| `TagRead`                                | a model understood the tag; `value` is your object                |
-| `UnknownTag`                             | read fine, no model fits; raw `fields` included                   |
-| `TagUnreadable`                          | tag present but could not be read or parsed; `error` explains why |
-| `TagRemoved`                             | the tag was taken away                                            |
-| `TagWritten`                             | `write` succeeded                                                 |
-| `NfcFailure`                             | something went wrong in the backend; the reader keeps running     |
+| Event                                    | When                                                       |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| `NfcStateChanged`                        | `idle`, `waitingForReader`, `listening`, `tagPresent`      |
+| `ReaderConnected` / `ReaderDisconnected` | a reader appeared or went away (`source` tells which kind) |
+| `ReaderProbeChanged`                     | the reader status changed                                  |
+| `TagDetected`                            | a tag touched the reader                                   |
+| `TagRead`                                | a model understood the tag; `value` is your object         |
+| `UnknownTag`                             | read fine, no model fits; raw `fields` included            |
+| `TagUnreadable`                          | tag present but unreadable; `error` explains why           |
+| `TagRemoved`                             | the tag was taken away                                     |
+| `TagWritten`                             | `write` succeeded                                          |
+| `NfcFailure`                             | something went wrong in the backend; it keeps running      |
 
-`TagRead`, `UnknownTag` and `TagUnreadable` carry `uid`, `rawBytes` and `rawHex`.
+Keep a `default:` branch in `switch (event)`: new event types are added in minor releases.
 
 ## Models
 
@@ -177,140 +213,52 @@ final industryModel = NfcTagModel<IndustryTag>.define(
   ),
 );
 
-final nfc = UniversalNfc(models: [industryModel]);
-
-// any time, also while running
-nfc.models.register(visitorModel);
-nfc.models.unregister('visitor');
+nfc.models.register(anotherModel);   // any time, even while running
+nfc.models.unregister('industry');
 ```
 
-Typed accessors on the data (work for `2` and `"2"` alike): `str`, `integer`, `number`, `boolean`, `object`, `list`, `requireString`, `requireInt` (the last two throw a `FormatException`, which the reader turns into `TagUnreadable`).
-
-| Tag content                                     | Result                                            |
-| ----------------------------------------------- | ------------------------------------------------- |
-| `{"ind":"2","sub":"1"}`                         | `TagRead` with `IndustryTag`                      |
-| `{"m":"visitor","name":"Asha","company":"ABC"}` | `TagRead` with `Visitor` (model named on the tag) |
-| `{"ind":"abc","sub":"1"}`                       | `TagUnreadable` (the model could not parse it)    |
-| `{"ind":"2"}`                                   | `UnknownTag` (no model's keys are all present)    |
-| blank or damaged tag                            | `TagUnreadable`                                   |
-
-## Reader probe: instant connect / disconnect
-
-A tiny probe (`NfcReaderProbe.check()`) asks Windows "is any reader plugged in?" every 200 ms by default. It is very cheap because it only asks for the size of the reader list. When its answer changes, the reader list is rescanned immediately, so `ReaderConnected` / `ReaderDisconnected` arrive within about 200 ms.
-
-**Choose how often it runs** (the default is unchanged, so nothing changes unless you ask):
-
-```dart
-UniversalNfc(probe: const NfcProbeConfig());                 // default, 200 ms
-UniversalNfc(probe: NfcProbeConfig.milliseconds(100)); // faster
-UniversalNfc(probe: NfcProbeConfig.seconds(2));        // gentler
-UniversalNfc(probe: const NfcProbeConfig.off());             // regular 1 s scan only
-
-nfc.setProbe(NfcProbeConfig.seconds(5));               // change it while running
-```
-
-Anything under 50 ms is raised to 50 ms so the check cannot hog the CPU. With `.off()` readers are still found, just by the regular scan every second.
-
-**Probe statuses**
-
-| `ProbeStatus`        | Meaning                                   | What to do                           |
-| -------------------- | ----------------------------------------- | ------------------------------------ |
-| `unknown`            | Not checked yet, or the probe is off      | wait                                 |
-| `readerPresent`      | A reader is plugged in                    | nothing                              |
-| `noReader`           | The service works, no reader plugged in   | plug a reader in                     |
-| `serviceUnavailable` | The Windows Smart Card service is stopped | start "Smart Card" in `services.msc` |
-| `unsupported`        | No probe on this platform                 | nothing                              |
-| `error`              | The check itself failed                   | see `diagnose()`                     |
-
-```dart
-nfc.probeStatus;                       // latest status
-nfc.probeStatuses.listen((s) { ... }); // every change
-// or as an event: case ReaderProbeChanged(:final status): ...
-
-NfcReaderProbe.check();                // one-off status
-NfcReaderProbe.hasReader();            // true only for readerPresent
-```
-
-Using your own backend object? Pass the same setting there: `PcscBackend(codec: const NdefJsonCodec(), probe: NfcProbeConfig.milliseconds(100))`.
+| Tag content                     | Result                             |
+| ------------------------------- | ---------------------------------- |
+| `{"ind":"2","sub":"1"}`         | `TagRead` with `IndustryTag`       |
+| `{"m":"visitor","name":"Asha"}` | `TagRead` with the `visitor` model |
+| `{"ind":"abc","sub":"1"}`       | `TagUnreadable`                    |
+| `{"ind":"2"}`                   | `UnknownTag`                       |
 
 ## Writing tags
 
 ```dart
-final size = nfc.estimateSize(data);          // will it fit?
-final result = await nfc.write(
-  {'ind': '2', 'sub': '1', 'pass': {'zone': 'A', 'days': [1, 2, 3]}},
-  modelId: 'industry',                         // optional: store the model name
-);
+final size = nfc.estimateSize(data);
+final result = await nfc.write({'ind': '2', 'sub': '1'}, modelId: 'industry');
 print(result.ok ? 'Written (${result.bytesFree} bytes free)' : result.error);
 ```
 
-A tag must be on the reader. `write` never throws for expected problems, it returns an `NfcWriteResult`.
+Works the same through the USB reader and the built-in NFC. Safety: only NDEF-formatted Type 2 tags (NTAG213/215/216, Ultralight); checks the data fits first; keeps control TLVs; never writes outside the data area; writes the header page last; reads everything back and compares; never locks a tag. **Try it on a spare tag first.**
 
-**How your tags are protected:** only NDEF-formatted Type 2 tags; checks the data fits before writing anything; keeps control TLVs (such as a Lock Control TLV) in front of your data; never writes outside the tag's data area; writes the page holding the message header last; reads everything back and compares; never sets a lock bit.
+| Tag     | Data area |
+| ------- | --------- |
+| NTAG213 | 144 bytes |
+| NTAG215 | 496 bytes |
+| NTAG216 | 872 bytes |
 
-**Try writing on a spare tag first.** It follows the PC/SC standard but must be confirmed on your own reader and tags.
-
-### How much fits
-
-| Tag     | Data area | Roughly free for your JSON |
-| ------- | --------- | -------------------------- |
-| NTAG213 | 144 bytes | about 130                  |
-| NTAG215 | 496 bytes | about 480                  |
-| NTAG216 | 872 bytes | about 855                  |
-
-| Data                                           | Space                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| `{"ind":"2","sub":"1","cat":"3","cha":"5"}`    | about 50 bytes                                             |
-| Number `2` vs text `"2"`                       | 1 byte vs 3 bytes                                          |
-| English character / Marathi or Hindi character | 1 byte / 3 bytes                                           |
-| Images or files                                | do not fit; store an id or link and fetch from your server |
-
-## Diagnostics: making it work on any laptop
+## Diagnostics
 
 ```dart
-print(await UniversalNfc().diagnose());
+print(await nfc.diagnose());
 ```
 
 ```
-Platform           : Windows
+Platform           : Android
 Supported          : yes
 NFC service        : reachable
-Readers found      : ACS ACR1552 3S CL Reader 0
-Selected reader    : ACS ACR1552 3S CL Reader 0
-Reader profile     : acr1552
+Readers found      : Built-in NFC
+Selected reader    : Built-in NFC
 Probe status       : readerPresent
 Healthy            : yes
 ```
 
-| Symptom                               | Likely fix                                                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Probe status `serviceUnavailable`     | start the **Smart Card** service in `services.msc` and set it to Automatic                                          |
-| Probe status `noReader`               | check the cable, try another USB port, look under "Smart card readers" in Device Manager, install the vendor driver |
-| Reader found but profile is `generic` | fine for most readers; add a `ReaderProfile` if reading fails                                                       |
-| Tag shows `TagUnreadable`             | the tag is blank or not NDEF; check `rawHex` in the event                                                           |
+Typical advice it gives: "This phone has no built-in NFC chip. Connect an external USB reader (USB-C or OTG cable)", "Built-in NFC is switched off", "A USB reader is connected but access is not allowed yet".
 
-Some laptops have a built-in NFC reader. If its driver exposes it as a PC/SC reader, it is detected like any USB reader.
-
-## Supporting more readers
-
-**Another PC/SC reader (same protocol):**
-
-```dart
-UniversalNfc(readerProfiles: [
-  ReaderProfile(id: 'acme', nameContains: ['ACME NFC'], maxPage: 40),
-  ...ReaderProfile.defaults,
-]);
-```
-
-If the reader needs other commands, set `buildReadApdu` / `buildWriteApdu` / `uidApdu` on the profile.
-
-**A different kind of reader (serial, HID, vendor SDK):** implement `NfcBackend` and pass `UniversalNfc(backend: MyBackend())`. `test/universal_nfc_test.dart` contains a complete fake backend to copy from.
-
-**Another card layout:** implement `NfcTagCodec` and pass `codec:`.
-
-When you pass your own `backend`, set reader profiles, `allowAnyReader`, the probe and the logger on that backend instead; `UniversalNfc` ignores those options.
-
-## Flutter integration (cubit and router)
+## Flutter integration
 
 ```dart
 Future<void> initializeNfc({
@@ -318,11 +266,6 @@ Future<void> initializeNfc({
   required SelectionCubit selectionCubit,
   required GoRouter router,
 }) async {
-  if (!await nfc.isAvailable()) {
-    debugPrint((await nfc.diagnose()).report());   // why not
-    return;                                         // app continues without NFC
-  }
-
   nfc.events.listen((event) {
     switch (event) {
       case TagRead(:final value):
@@ -340,67 +283,64 @@ Future<void> initializeNfc({
         router.go('/landingPage');
 
       default:
-        break; // UnknownTag / TagUnreadable / probe changes: stay on the current screen
+        break;
     }
   });
 
-  await nfc.start();
+  await nfc.start();   // safe on every device
 }
 ```
 
-Create it once: `UniversalNfc(models: [industryModel], logger: debugPrint)`.
+Create one instance for the whole app: `UniversalNfc(models: [industryModel], logger: debugPrint)`.
 
-## Examples
+## Example app
 
-Run these on a Windows machine with a reader:
-
-| File                            | What it does                                                |
-| ------------------------------- | ----------------------------------------------------------- |
-| `example/print_everything.dart` | diagnostics, then prints every event with UID and raw bytes |
-| `example/models_example.dart`   | two models, including nested data                           |
-| `example/write_example.dart`    | checks size, writes a tag, verifies                         |
+`example/` is a small app with a source switch (Auto / USB reader / Built-in), reader and tag display, a write button and diagnostics.
 
 ```
-dart run example/print_everything.dart
+cd example
+flutter create . --platforms=android,windows    # first time only
+flutter run -d windows        # or:  flutter run -d <your phone>
+```
+
+## Testing without hardware
+
+```dart
+import 'package:universal_nfc/testing.dart';
+
+final tag = FakeType2Tag(dataAreaBytes: 144);
+final io = ApduTagIo(
+  transmit: tag.transmit,                 // or Type2ApduTranslator(..., transceive: tag.transceiveRaw).transmit
+  profile: ReaderProfile.generic,
+  codec: const NdefJsonCodec(),
+);
+await io.write({'ind': '2'});
 ```
 
 ## Development
 
 ```
-dart pub get                          # install dependencies
-dart format .                         # format
-dart analyze                          # static checks, must report no issues
-dart test                             # run all tests
-dart test test/universal_nfc_test.dart   # one file
-dart test -n "write"                  # tests whose name contains "write"
-dart test -r expanded                 # one line per test
-dart pub publish --dry-run            # check the package before publishing
-dart pub publish                      # publish (permanent)
+flutter pub get
+dart format .
+flutter analyze
+flutter test
+flutter pub publish --dry-run
+flutter pub publish
 ```
 
-The tests need no hardware: a fake backend drives the whole lifecycle, and the NDEF, codec, model, write-planning, probe and profile logic are plain functions. Two probe tests depend on the operating system and run only where they apply.
+Tests need no hardware: fake readers and a fake tag drive the whole lifecycle (reader selection, fallback, NFC off, permission, writing).
 
-## Upgrading
+## Upgrading to 0.6.0
 
-| From  | To 0.4.x                                                                                                                                                                                                                         |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.3.x | New event `ReaderProbeChanged`: add a `default:` branch to any `switch (event)` that has none. `PcscBackend(probeInterval:)` and `readerProbe:` still work but are deprecated; use `probe: NfcProbeConfig...` and `probeCheck:`. |
-| 0.4.0 | Use 0.4.1: it fixes two compile errors (`setProbe` and the `const` probe constructors).                                                                                                                                          |
+- The package now needs the Flutter SDK. Flutter apps need no code changes; use `flutter test` / `flutter analyze`.
+- New event field `ReaderConnected.source` and new `ProbeStatus.nfcDisabled`: keep a `default:` in your switches.
+- Windows behaviour is unchanged.
 
-In an app, raise the constraint (`^0.3.1` does not accept 0.4.x) and run `flutter pub upgrade universal_nfc`.
+## Limits
 
-## Roadmap
-
-1. macOS and Linux PC/SC backends (same reader profiles and codec).
-2. Android backend (phone NFC chip).
-3. iOS backend.
-4. Background isolate for polling.
-5. More tag families through codecs.
-
-## Limitations
-
-- Windows is the only backend right now.
-- Polling and reads run on the calling isolate; move the reader to a background isolate if the UI janks.
-- A tag swapped for another within the 400 ms removal debounce is not re-read.
-- ACR1252 and ACR122U use the standard PC/SC commands; confirm on your hardware.
-- Writing needs NDEF-formatted Type 2 tags.
+- Built-in NFC and USB readers are used one at a time. Auto mode prefers the USB reader.
+- Built-in NFC needs the app in the foreground and reads NFC-A (Type 2: NTAG, Ultralight) tags.
+- USB readers must be CCID class (ACR1552: yes; ACR122U may not be). The reader's contactless side is assumed to be slot 0.
+- A tag swapped within the 400 ms removal debounce is not re-read.
+- iOS is not supported yet.
+- The Android code is tested with fakes; confirm it on a real phone and reader before shipping (see the example app).

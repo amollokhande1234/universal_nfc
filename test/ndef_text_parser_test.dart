@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_nfc/universal_nfc.dart';
 
 /// What a real NTAG looks like: Lock Control TLV, then the NDEF TLV.

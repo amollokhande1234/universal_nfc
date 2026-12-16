@@ -1,0 +1,4 @@
+# The example uses its own, small rule set (it does not depend on package:lints).
+linter:
+  rules:
+    - avoid_print

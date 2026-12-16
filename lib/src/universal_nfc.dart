@@ -11,6 +11,8 @@ import 'models/nfc_diagnostics.dart';
 import 'models/nfc_event.dart';
 import 'models/nfc_probe_config.dart';
 import 'models/nfc_probe_status.dart';
+import 'models/nfc_settings_opener.dart';
+import 'models/nfc_source.dart';
 import 'models/nfc_model_registry.dart';
 import 'models/nfc_tag_model.dart';
 import 'models/nfc_write_result.dart';
@@ -40,6 +42,7 @@ class UniversalNfc {
     List<ReaderProfile> readerProfiles = ReaderProfile.defaults,
     bool allowAnyReader = true,
     NfcProbeConfig probe = const NfcProbeConfig(),
+    NfcSource source = NfcSource.auto,
     NfcLogger? logger,
   })  : models = NfcModelRegistry(modelKey: modelKey),
         _codec = codec,
@@ -53,6 +56,7 @@ class UniversalNfc {
           readerProfiles: readerProfiles,
           allowAnyReader: allowAnyReader,
           probe: probe,
+          source: source,
           logger: logger,
         );
   }
@@ -69,6 +73,7 @@ class UniversalNfc {
   NfcReaderState _state = NfcReaderState.idle;
   String? _readerName;
   ProbeStatus _probeStatus = ProbeStatus.unknown;
+  NfcSource? _activeSource;
 
   /// Everything that happens: reader connected/disconnected, tag detected/read/
   /// removed/written, state changes, failures. Broadcast stream.
@@ -101,8 +106,25 @@ class UniversalNfc {
 
   NfcReaderState get state => _state;
 
-  /// Name of the connected reader, null when none.
+  /// Name of the connected reader, null when none. On Android: "Built-in NFC" or
+  /// the USB reader's name.
   String? get readerName => _readerName;
+
+  /// Android: which kind of reader is in use right now ([NfcSource.builtIn] or
+  /// [NfcSource.external]); null when no reader is connected or not known.
+  NfcSource? get activeSource => _activeSource;
+
+  /// Android: opens the system NFC settings, for when the phone's NFC is
+  /// switched off (see [ProbeStatus.nfcDisabled]). Returns false where there is
+  /// nothing to open.
+  Future<bool> openNfcSettings() async {
+    final Object backend = _backend;
+    if (backend is NfcSettingsOpener) {
+      await backend.openNfcSettings();
+      return true;
+    }
+    return false;
+  }
 
   bool get isReaderConnected => _readerName != null;
   bool get isTagPresent => _state == NfcReaderState.tagPresent;
@@ -147,6 +169,7 @@ class UniversalNfc {
     _sub = null;
     await _backend.stop();
     _readerName = null;
+    _activeSource = null;
     if (_state != NfcReaderState.disposed) _setState(NfcReaderState.idle);
   }
 
@@ -215,12 +238,19 @@ class UniversalNfc {
 
   void _onBackend(BackendEvent e) {
     switch (e) {
-      case ReaderAttached(:final readerName, :final profileId):
+      case ReaderAttached(
+          :final readerName,
+          :final profileId,
+          source: final attachedSource
+        ):
         _readerName = readerName;
-        _emit(ReaderConnected(readerName, profileId: profileId));
+        _activeSource = attachedSource;
+        _emit(ReaderConnected(readerName,
+            profileId: profileId, source: attachedSource));
         _setState(NfcReaderState.listening);
       case ReaderDetached(:final readerName):
         _readerName = null;
+        _activeSource = null;
         _emit(ReaderDisconnected(readerName));
         _setState(NfcReaderState.waitingForReader);
       case TagArrived():

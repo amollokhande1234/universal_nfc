@@ -1,7 +1,9 @@
 import 'dart:async';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_nfc/universal_nfc.dart';
+
+import 'support.dart';
 
 /// A fake reader: drives the whole lifecycle without hardware. It is also the
 /// template for supporting a brand-new reader type.
@@ -72,7 +74,7 @@ void main() {
       ..emit(const TagFields({'ind': '2', 'sub': 1, 'cat': '3'}, uid: '04A1B2'))
       ..emit(const TagLeft())
       ..emit(const ReaderDetached('ACS ACR1552'));
-    await pumpEventQueue();
+    await flushEvents();
 
     expect(events.map((e) => e.runtimeType).toList(), [
       NfcStateChanged, // waitingForReader
@@ -103,7 +105,7 @@ void main() {
 
   test('unknown tag is reported with its raw data', () async {
     backend.emit(const TagFields({'zzz': '1'}, rawBytes: [1, 2, 255]));
-    await pumpEventQueue();
+    await flushEvents();
     final e = events.whereType<UnknownTag>().single;
     expect(e['zzz'], '1');
     expect(e.rawHex, '01 02 ff');
@@ -111,20 +113,20 @@ void main() {
 
   test('a model that throws becomes TagUnreadable, not a crash', () async {
     backend.emit(const TagFields({'ind': 'abc', 'sub': '1'}));
-    await pumpEventQueue();
+    await flushEvents();
     expect(events.whereType<TagUnreadable>(), hasLength(1));
     expect(events.whereType<TagRead>(), isEmpty);
   });
 
   test('an explicit model id with missing keys is unreadable', () async {
     backend.emit(const TagFields({'m': 'industry', 'ind': '2'}));
-    await pumpEventQueue();
+    await flushEvents();
     expect(events.whereType<TagUnreadable>().single.error, contains('sub'));
   });
 
   test('read failures from the backend become TagUnreadable', () async {
     backend.emit(const TagReadFailed('blank tag', uid: 'AA'));
-    await pumpEventQueue();
+    await flushEvents();
     final e = events.whereType<TagUnreadable>().single;
     expect(e.error, 'blank tag');
     expect(e.uid, 'AA');
@@ -137,7 +139,7 @@ void main() {
       parse: (f) => f.requireString('name'),
     ));
     backend.emit(const TagFields({'name': 'rose'}));
-    await pumpEventQueue();
+    await flushEvents();
     expect(events.whereType<TagRead>().single.valueAs<String>(), 'rose');
   });
 
@@ -153,7 +155,7 @@ void main() {
         'days': [1, 2, 3]
       },
     }));
-    await pumpEventQueue();
+    await flushEvents();
     expect(events.whereType<TagRead>().single.value, [1, 2, 3]);
   });
 
@@ -170,10 +172,10 @@ void main() {
       backend
         ..emit(const ReaderAttached('R'))
         ..emit(const TagArrived());
-      await pumpEventQueue();
+      await flushEvents();
 
       final r = await nfc.write({'ind': '2', 'sub': '1'}, modelId: 'industry');
-      await pumpEventQueue();
+      await flushEvents();
 
       expect(r.ok, isTrue);
       expect(backend.lastWritten, {'m': 'industry', 'ind': '2', 'sub': '1'});
@@ -184,11 +186,11 @@ void main() {
       backend
         ..emit(const ReaderAttached('R'))
         ..emit(const TagArrived());
-      await pumpEventQueue();
+      await flushEvents();
 
       backend.nextWrite = const NfcWriteResult.failure('too big');
       final r = await nfc.write({'a': '1'});
-      await pumpEventQueue();
+      await flushEvents();
 
       expect(r.ok, isFalse);
       expect(events.whereType<TagWritten>(), isEmpty);

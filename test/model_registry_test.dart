@@ -1,4 +1,4 @@
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_nfc/universal_nfc.dart';
 
 NfcTagModel<String> m(String id, Set<String> keys) =>

@@ -1,7 +1,9 @@
 import 'dart:async';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_nfc/universal_nfc.dart';
+
+import 'support.dart';
 
 /// A backend whose probe can be changed, like the Windows one.
 class ConfigurableBackend implements NfcBackend, ProbeConfigurable {
@@ -68,7 +70,7 @@ void main() {
       ..emit(const ProbeUpdated(ProbeStatus.noReader))
       ..emit(const ProbeUpdated(ProbeStatus.readerPresent))
       ..emit(const ProbeUpdated(ProbeStatus.serviceUnavailable));
-    await pumpEventQueue();
+    await flushEvents();
 
     expect(statuses, [
       ProbeStatus.noReader,
