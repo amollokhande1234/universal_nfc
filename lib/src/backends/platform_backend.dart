@@ -5,9 +5,12 @@ import '../models/nfc_probe_config.dart';
 import '../models/nfc_source.dart';
 import '../nfc_logger.dart';
 import 'android/android_backend.dart';
+import 'ios/ios_backend.dart';
+import 'macos/mac_pcsc_transport.dart';
 import 'nfc_backend.dart';
 import 'pcsc/pcsc_backend.dart';
 import 'pcsc/reader_profile.dart';
+import 'transport/transport_backend.dart';
 import 'unimplemented_backend.dart';
 
 /// Picks the backend for the current platform. Never throws: platforms
@@ -38,16 +41,37 @@ NfcBackend createPlatformBackend({
     );
   }
   if (Platform.isIOS) {
-    return UnimplementedBackend(
-      platform: 'iOS',
-      hint: 'Planned: Core NFC through an iOS backend.',
+    return IosBackend(
+      source: source,
+      codec: codec,
+      logger: logger,
     );
   }
   if (Platform.isMacOS) {
-    return UnimplementedBackend(
+    if (source == NfcSource.builtIn) {
+      return UnimplementedBackend(
+        platform: 'macOS',
+        hint:
+            'Macs have no built-in NFC chip. Use NfcSource.auto or NfcSource.external '
+            'with a USB reader.',
+      );
+    }
+    return TransportBackend(
       platform: 'macOS',
-      hint:
-          'Planned: macOS has PC/SC built in; a PC/SC backend for macOS is next.',
+      transport: MacPcscTransport(),
+      codec: codec,
+      profiles: readerProfiles,
+      allowAnyReader: allowAnyReader,
+      probe: probe,
+      unsupportedHint:
+          'macOS PC/SC (PCSC.framework) could not be used. If the app is '
+          'sandboxed, add the entitlement com.apple.security.smartcard.',
+      noReaderHint:
+          'No PC/SC reader found. Plug in the USB reader. If it is not listed '
+          'in System Information > USB, try another cable or port. macOS includes a '
+          'driver for many readers; for others install the vendor driver. A sandboxed '
+          'app needs the entitlement com.apple.security.smartcard.',
+      logger: logger,
     );
   }
   if (Platform.isLinux) {

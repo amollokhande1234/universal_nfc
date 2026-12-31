@@ -14,8 +14,7 @@ class MethodChannelUsbTransport implements AndroidReaderTransport {
   String get kind => 'usb';
 
   @override
-  Future<bool> isSupported() async =>
-      await safeInvoke<bool>(_c, 'usbHost') ?? false;
+  Future<bool> isSupported() async => await safeInvoke<bool>(_c, 'usbHost') ?? false;
 
   @override
   Future<List<AndroidReaderInfo>> listReaders() async {
@@ -41,8 +40,7 @@ class MethodChannelUsbTransport implements AndroidReaderTransport {
 
   @override
   Future<bool> requestPermission(String id) async =>
-      await safeInvoke<bool>(_c, 'usbRequestPermission', {'deviceName': id}) ??
-      false;
+      await safeInvoke<bool>(_c, 'usbRequestPermission', {'deviceName': id}) ?? false;
 
   @override
   Future<bool> open(String id) async =>
@@ -66,8 +64,7 @@ class MethodChannelUsbTransport implements AndroidReaderTransport {
   }
 
   @override
-  Future<List<int>?> transmit(List<int> apdu) async =>
-      (await safeInvoke<Uint8List>(
+  Future<List<int>?> transmit(List<int> apdu) async => (await safeInvoke<Uint8List>(
         _c,
         'usbTransmit',
         {'apdu': Uint8List.fromList(apdu)},

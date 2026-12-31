@@ -60,8 +60,7 @@ class MethodChannelBuiltInNfcTransport implements BuiltInNfcTransport {
   Future<bool> requestPermission(String id) async => true; // nothing to ask
 
   @override
-  Future<bool> open(String id) async =>
-      await safeInvoke<bool>(_c, 'nfcOpen') ?? false;
+  Future<bool> open(String id) async => await safeInvoke<bool>(_c, 'nfcOpen') ?? false;
 
   @override
   Future<void> close() async {
@@ -76,8 +75,7 @@ class MethodChannelBuiltInNfcTransport implements BuiltInNfcTransport {
       (await safeInvoke<Uint8List>(_c, 'nfcPowerOn'))?.toList();
 
   @override
-  Future<void>
-      powerOff() async {} // the connection stays open to notice removal
+  Future<void> powerOff() async {} // the connection stays open to notice removal
 
   @override
   Future<List<int>?> transmit(List<int> apdu) => _translator.transmit(apdu);

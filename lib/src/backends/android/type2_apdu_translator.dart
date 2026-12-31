@@ -34,10 +34,10 @@ class Type2ApduTranslator {
         {
           final answer = await transceive([0x30, apdu[3]]);
           if (answer == null) {
-            return null; // the tag is gone
+            return null;  // the tag is gone
           }
           if (answer.length < 16) {
-            return _failed; // NAK: past the end of the tag
+            return _failed;  // NAK: past the end of the tag
           }
           final len = apdu[4] == 0 ? 16 : apdu[4];
           return [...answer.take(len), ..._ok];
@@ -47,10 +47,9 @@ class Type2ApduTranslator {
         {
           final len = apdu[4];
           if (len != 4 || apdu.length < 9) {
-            return _failed; // Type 2 writes one page
+            return _failed;  // Type 2 writes one page
           }
-          final answer =
-              await transceive([0xA2, apdu[3], ...apdu.sublist(5, 9)]);
+          final answer = await transceive([0xA2, apdu[3], ...apdu.sublist(5, 9)]);
           return answer == null ? _failed : _ok;
         }
 

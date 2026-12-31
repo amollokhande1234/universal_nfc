@@ -28,8 +28,7 @@ import 'usb_ccid_transport.dart';
 ///
 /// Dart watches readers and tags; Kotlin only moves bytes. Reading and writing
 /// are the same `ApduTagIo` code the other platforms use.
-class AndroidBackend
-    implements NfcBackend, ProbeConfigurable, NfcSettingsOpener {
+class AndroidBackend implements NfcBackend, ProbeConfigurable, NfcSettingsOpener {
   AndroidBackend({
     this.source = NfcSource.auto,
     this.codec = const NdefJsonCodec(),
@@ -37,8 +36,7 @@ class AndroidBackend
     this.usbReaderNameContains = const [],
     this.pollInterval = const Duration(milliseconds: 250),
     this.removalDebounce = const Duration(milliseconds: 400),
-    NfcProbeConfig probe =
-        const NfcProbeConfig(interval: Duration(milliseconds: 500)),
+    NfcProbeConfig probe = const NfcProbeConfig(interval: Duration(milliseconds: 500)),
     this.autoRequestPermission = true,
     AndroidReaderTransport? usb,
     BuiltInNfcTransport? builtIn,
@@ -100,15 +98,11 @@ class AndroidBackend
   List<AndroidReaderTransport> get _transports => switch (source) {
         NfcSource.external => [_usb],
         NfcSource.builtIn => [_builtIn],
-        NfcSource.auto => [
-            _usb,
-            _builtIn
-          ], // external first, built-in as the fallback
+        NfcSource.auto => [_usb, _builtIn], // external first, built-in as the fallback
       };
 
-  Duration get _scanInterval => _probeConfig.enabled
-      ? _probeConfig.effectiveInterval
-      : const Duration(seconds: 1);
+  Duration get _scanInterval =>
+      _probeConfig.enabled ? _probeConfig.effectiveInterval : const Duration(seconds: 1);
 
   void _log(String m) => logger?.call('[NFC] $m');
 
@@ -137,8 +131,7 @@ class AndroidBackend
 
   int _priority(AndroidReaderTransport t) => _transports.indexOf(t);
 
-  String _keyOf(AndroidReaderTransport t, AndroidReaderInfo r) =>
-      '${t.kind}:${r.id}';
+  String _keyOf(AndroidReaderTransport t, AndroidReaderInfo r) => '${t.kind}:${r.id}';
 
   // ---------------------------------------------------------------- NfcBackend
 
@@ -259,9 +252,7 @@ class AndroidBackend
           await _detach(); // unplugged, or NFC switched off
         } else {
           // Is a preferred reader (an external one) available now?
-          final better = found
-              .where((f) => _priority(f.transport) < _priority(active))
-              .toList();
+          final better = found.where((f) => _priority(f.transport) < _priority(active)).toList();
           if (better.any((f) => f.info.hasPermission)) {
             await _detach(); // switch to the preferred reader below
           } else if (autoRequestPermission) {
@@ -281,7 +272,7 @@ class AndroidBackend
         } else {
           for (final f in found) {
             if (await _tryAttach(f)) {
-              break; // otherwise try the next, e.g. built-in NFC
+              break;  // otherwise try the next, e.g. built-in NFC
             }
           }
         }
@@ -385,7 +376,7 @@ class AndroidBackend
     try {
       final status = await t.slotStatus();
       if (_active != t) {
-        return; // switched reader meanwhile
+        return;  // switched reader meanwhile
       }
       if (status == null) {
         await _scan(); // no answer: the reader was probably unplugged
@@ -465,16 +456,14 @@ class AndroidBackend
   Future<NfcWriteResult> write(NfcData data) async {
     final t = _active;
     if (t == null || _reader == null || !_wasPresent) {
-      return const NfcWriteResult.failure(
-          'No tag on the reader. Place a tag first.');
+      return const NfcWriteResult.failure('No tag on the reader. Place a tag first.');
     }
     if (_busy) {
       return const NfcWriteResult.failure('The reader is busy. Try again.');
     }
     _busy = true;
     try {
-      final atr =
-          await t.powerOn(); // make sure the tag is active before writing
+      final atr = await t.powerOn(); // make sure the tag is active before writing
       if (atr == null) {
         return const NfcWriteResult.failure('Could not activate the tag.');
       }
@@ -529,21 +518,18 @@ class AndroidBackend
     if (wantsUsb) {
       if (!usbHost) {
         if (!builtInUsable) {
-          notes.add(
-              'This device has no USB host (OTG) support, so it cannot use '
+          notes.add('This device has no USB host (OTG) support, so it cannot use '
               'an external USB reader.');
         }
       } else if (usbReaders.isEmpty) {
         if (!builtInUsable) {
-          notes.add(
-              'No external USB smart card (CCID) reader found. Connect the '
+          notes.add('No external USB smart card (CCID) reader found. Connect the '
               'reader with a USB OTG cable or adapter. Some phones need "OTG" '
               'switched on in settings. If the reader keeps disconnecting, use a '
               'powered USB hub.');
         }
       } else if (usbUsable.isEmpty) {
-        notes.add(
-            'A USB reader is connected but access is not allowed yet. Accept '
+        notes.add('A USB reader is connected but access is not allowed yet. Accept '
             'the prompt, or call retryPermission() if it was denied.');
       }
     }

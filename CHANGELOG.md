@@ -1,3 +1,16 @@
+## 2.0.0
+
+- **macOS support.** PC/SC readers through Apple's PCSC.framework (pure Dart + FFI), same events and
+  behaviour as Windows. Built on the new generic `TransportBackend` + `ReaderTransport`.
+- **iOS support.** The iPhone's NFC through Core NFC (Swift plugin). Session based: `UniversalNfc.scan()`
+  opens the system sheet, one tag is read per scan; `write()` opens the sheet by itself.
+- New `UniversalNfc.scan()` and `UniversalNfc.isSessionBased`; `NfcSessionBackend` interface.
+- `NfcSource.builtIn` on macOS and `NfcSource.external` on iOS make NFC unavailable (reported, never thrown).
+- Fail-soft everywhere: no PCSC.framework, sandbox without the entitlement, a device that cannot read NFC,
+  a cancelled scan: reported through `probeStatus` and `diagnose()`, never thrown.
+- Windows and Android code paths unchanged.
+- Linux still fails soft.
+
 ## 1.0.0
 
 - **Android support in the same package.** `UniversalNfc()` now picks the backend by platform:

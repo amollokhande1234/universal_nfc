@@ -129,11 +129,7 @@ class FakeBuiltIn extends FakeBase implements BuiltInNfcTransport {
 }
 
 List<int> programmed(NfcData data) => [
-      0x01,
-      0x03,
-      0xA0,
-      0x0C,
-      0x34,
+      0x01, 0x03, 0xA0, 0x0C, 0x34,
       ...Type2Layout.wrapTlv(const NdefJsonCodec().encode(data)),
     ];
 
@@ -177,8 +173,7 @@ void main() {
   tearDown(() async => nfc?.dispose());
 
   group('which reader is used (auto)', () {
-    test('an external USB-C reader is preferred when it is connected',
-        () async {
+    test('an external USB-C reader is preferred when it is connected', () async {
       usb.plugIn('u1');
       final n = create();
       await n.start();
@@ -195,13 +190,10 @@ void main() {
 
       expect(n.activeSource, NfcSource.builtIn);
       expect(n.readerName, 'Built-in NFC');
-      expect(
-          events.whereType<ReaderConnected>().single.source, NfcSource.builtIn);
+      expect(events.whereType<ReaderConnected>().single.source, NfcSource.builtIn);
     });
 
-    test(
-        'switches to the reader when it is plugged in, and back when unplugged',
-        () async {
+    test('switches to the reader when it is plugged in, and back when unplugged', () async {
       final n = create();
       await n.start();
       await until(() => n.activeSource == NfcSource.builtIn);
@@ -215,9 +207,7 @@ void main() {
       expect(events.whereType<ReaderDisconnected>(), hasLength(2));
     });
 
-    test(
-        'a reader that the user has not allowed yet: built-in NFC works meanwhile',
-        () async {
+    test('a reader that the user has not allowed yet: built-in NFC works meanwhile', () async {
       usb.grant = false;
       usb.plugIn('u1', allowed: false);
       final n = create();
@@ -281,8 +271,7 @@ void main() {
       expect(report.notes.join(' '), contains('USB host'));
     });
 
-    test('NFC switched off: reported, and it connects once switched on',
-        () async {
+    test('NFC switched off: reported, and it connects once switched on', () async {
       chip.enabled = false;
       final n = create();
       await n.start();
@@ -296,9 +285,7 @@ void main() {
       await until(() => n.activeSource == NfcSource.builtIn);
     });
 
-    test(
-        'no NFC chip, no reader plugged in: tells the user to connect one (USB-C)',
-        () async {
+    test('no NFC chip, no reader plugged in: tells the user to connect one (USB-C)', () async {
       chip.present = false;
       final n = create();
       await n.start();
@@ -332,10 +319,8 @@ void main() {
   });
 
   group('reading and writing', () {
-    test('a tag on the built-in NFC is read, then removal is noticed',
-        () async {
-      chip.tag =
-          FakeType2Tag(initialUserData: programmed({'ind': '2', 'sub': '1'}));
+    test('a tag on the built-in NFC is read, then removal is noticed', () async {
+      chip.tag = FakeType2Tag(initialUserData: programmed({'ind': '2', 'sub': '1'}));
       final n = create();
       await n.start();
       await until(() => seen<TagRead>());
@@ -350,8 +335,7 @@ void main() {
 
     test('a tag on the USB reader is read', () async {
       usb.plugIn('u1');
-      usb.tag =
-          FakeType2Tag(initialUserData: programmed({'ind': '3', 'sub': '4'}));
+      usb.tag = FakeType2Tag(initialUserData: programmed({'ind': '3', 'sub': '4'}));
       final n = create();
       await n.start();
       await until(() => seen<TagRead>());
@@ -364,8 +348,7 @@ void main() {
       await n.start();
       await until(() => seen<TagUnreadable>());
 
-      final result =
-          await n.write({'ind': '2', 'sub': '1'}, modelId: 'industry');
+      final result = await n.write({'ind': '2', 'sub': '1'}, modelId: 'industry');
       expect(result.ok, isTrue, reason: result.error);
       expect(
         const NdefJsonCodec().decode(chip.tag!.userData).fields,
@@ -373,8 +356,7 @@ void main() {
       );
     });
 
-    test('writing through the USB reader refuses data that does not fit',
-        () async {
+    test('writing through the USB reader refuses data that does not fit', () async {
       usb.plugIn('u1');
       usb.tag = FakeType2Tag();
       final n = create();

@@ -93,8 +93,7 @@ void main() {
     expect(backend.lastConfig!.enabled, isFalse);
 
     expect(nfc.setProbe(NfcProbeConfig.milliseconds(100)), isTrue);
-    expect(backend.lastConfig!.effectiveInterval,
-        const Duration(milliseconds: 100));
+    expect(backend.lastConfig!.effectiveInterval, const Duration(milliseconds: 100));
     await nfc.dispose();
   });
 

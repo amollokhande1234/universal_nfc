@@ -117,8 +117,7 @@ class ApduTagIo {
       if (need != null && bytes.length >= need) break; // got everything
     }
 
-    _log(
-        'UID ${uid ?? '-'}; read ${bytes.length} bytes: ${NfcHex.encode(bytes)}');
+    _log('UID ${uid ?? '-'}; read ${bytes.length} bytes: ${NfcHex.encode(bytes)}');
 
     final raw = List<int>.unmodifiable(bytes);
     final result = codec.decode(bytes);

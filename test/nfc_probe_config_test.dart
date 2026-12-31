@@ -57,11 +57,7 @@ void main() {
     test('check returns a real status on Windows', () {
       final s = NfcReaderProbe.check();
       expect(
-        [
-          ProbeStatus.readerPresent,
-          ProbeStatus.noReader,
-          ProbeStatus.serviceUnavailable
-        ],
+        [ProbeStatus.readerPresent, ProbeStatus.noReader, ProbeStatus.serviceUnavailable],
         contains(s),
       );
       expect(NfcReaderProbe.hasReader(), s == ProbeStatus.readerPresent);

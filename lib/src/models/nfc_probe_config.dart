@@ -39,8 +39,7 @@ class NfcProbeConfig {
   static const Duration minInterval = Duration(milliseconds: 50);
 
   /// [interval] after applying [minInterval].
-  Duration get effectiveInterval =>
-      interval < minInterval ? minInterval : interval;
+  Duration get effectiveInterval => interval < minInterval ? minInterval : interval;
 
   @override
   String toString() => enabled

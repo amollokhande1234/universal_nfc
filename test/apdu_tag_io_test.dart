@@ -12,19 +12,14 @@ ApduTagIo ioFor(FakeType2Tag tag) => ApduTagIo(
 
 /// What a tag programmed by a phone looks like: Lock Control TLV + NDEF TLV.
 List<int> programmed(NfcData data) => [
-      0x01,
-      0x03,
-      0xA0,
-      0x0C,
-      0x34,
+      0x01, 0x03, 0xA0, 0x0C, 0x34,
       ...Type2Layout.wrapTlv(codec.encode(data)),
     ];
 
 void main() {
   group('reading', () {
     test('reads data, UID and raw bytes', () async {
-      final tag =
-          FakeType2Tag(initialUserData: programmed({'ind': '2', 'sub': '1'}));
+      final tag = FakeType2Tag(initialUserData: programmed({'ind': '2', 'sub': '1'}));
       final out = await ioFor(tag).readTag();
 
       expect(out.ok, isTrue);
@@ -62,10 +57,7 @@ void main() {
       final data = <String, Object?>{
         'ind': '2',
         'name': 'आशा',
-        'pass': {
-          'zone': 'A',
-          'days': [1, 2, 3]
-        },
+        'pass': {'zone': 'A', 'days': [1, 2, 3]},
       };
       final io = ioFor(tag);
 

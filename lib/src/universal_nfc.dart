@@ -11,6 +11,7 @@ import 'models/nfc_diagnostics.dart';
 import 'models/nfc_event.dart';
 import 'models/nfc_probe_config.dart';
 import 'models/nfc_probe_status.dart';
+import 'models/nfc_session_backend.dart';
 import 'models/nfc_settings_opener.dart';
 import 'models/nfc_source.dart';
 import 'models/nfc_model_registry.dart';
@@ -129,6 +130,25 @@ class UniversalNfc {
   bool get isReaderConnected => _readerName != null;
   bool get isTagPresent => _state == NfcReaderState.tagPresent;
 
+  /// True where the user has to start every scan (iOS). Show a "Scan" button
+  /// there and call [scan]. Windows, Android and macOS read continuously, so it
+  /// is false and [scan] is not needed.
+  bool get isSessionBased => _backend is NfcSessionBackend;
+
+  /// iOS: opens the system scan sheet ("Hold your iPhone near the tag"). One tag
+  /// is read per scan; the usual events follow (TagDetected, TagRead,
+  /// TagRemoved). Everywhere else reading is continuous: this does nothing and
+  /// returns whether NFC is available.
+  ///
+  /// Returns false when scanning is not possible right now.
+  Future<bool> scan({String? message}) async {
+    final Object backend = _backend;
+    if (backend is NfcSessionBackend) {
+      return backend.beginSession(message: message);
+    }
+    return isAvailable();
+  }
+
   /// Can NFC work on this machine at all? (Windows: PC/SC service reachable.
   /// Other platforms: false until their backend exists.) A missing reader is
   /// NOT a reason for false: [start] waits for one to be plugged in.
@@ -187,8 +207,7 @@ class UniversalNfc {
   /// Approximate bytes [data] needs on an NFC Forum Type 2 tag (NTAG / Ultralight),
   /// including NDEF framing. Compare with the tag's capacity: NTAG213 = 144,
   /// NTAG215 = 496, NTAG216 = 872. Throws if [data] cannot be encoded.
-  int estimateSize(NfcData data) =>
-      Type2Layout.wrapTlv(_codec.encode(data)).length;
+  int estimateSize(NfcData data) => Type2Layout.wrapTlv(_codec.encode(data)).length;
 
   /// Writes [data] to the tag that is on the reader now. Pass [modelId] to
   /// store the model name on the tag so it is selected explicitly later.
@@ -196,7 +215,9 @@ class UniversalNfc {
   /// Never throws for expected problems; check [NfcWriteResult.ok]. Nothing is
   /// written if the data does not fit, and the result is read back and verified.
   Future<NfcWriteResult> write(NfcData data, {String? modelId}) async {
-    if (_state != NfcReaderState.tagPresent) {
+    // Session based platforms (iOS) open the scan themselves and wait for the tag.
+    final Object sessionCheck = _backend;
+    if (_state != NfcReaderState.tagPresent && sessionCheck is! NfcSessionBackend) {
       return const NfcWriteResult.failure('Place a tag on the reader first.');
     }
     final key = models.modelKey;
@@ -238,15 +259,10 @@ class UniversalNfc {
 
   void _onBackend(BackendEvent e) {
     switch (e) {
-      case ReaderAttached(
-          :final readerName,
-          :final profileId,
-          source: final attachedSource
-        ):
+      case ReaderAttached(:final readerName, :final profileId, source: final attachedSource):
         _readerName = readerName;
         _activeSource = attachedSource;
-        _emit(ReaderConnected(readerName,
-            profileId: profileId, source: attachedSource));
+        _emit(ReaderConnected(readerName, profileId: profileId, source: attachedSource));
         _setState(NfcReaderState.listening);
       case ReaderDetached(:final readerName):
         _readerName = null;
@@ -256,19 +272,9 @@ class UniversalNfc {
       case TagArrived():
         _emit(const TagDetected());
         _setState(NfcReaderState.tagPresent);
-      case TagFields(
-          :final fields,
-          :final rawText,
-          :final uid,
-          :final rawBytes
-        ):
+      case TagFields(:final fields, :final rawText, :final uid, :final rawBytes):
         _resolve(fields, rawText, uid, rawBytes);
-      case TagReadFailed(
-          :final error,
-          :final rawText,
-          :final uid,
-          :final rawBytes
-        ):
+      case TagReadFailed(:final error, :final rawText, :final uid, :final rawBytes):
         _emit(TagUnreadable(
           error,
           rawText: rawText,

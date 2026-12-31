@@ -82,9 +82,7 @@ class FakeType2Tag {
       // Past the end the tag answers with a 4-bit NAK; many phones report it as
       // a one-byte answer (others throw, which looks like null).
       if (start >= _memory.length) return const [0x00];
-      return [
-        for (var i = 0; i < 16; i++) _memory[(start + i) % _memory.length]
-      ];
+      return [for (var i = 0; i < 16; i++) _memory[(start + i) % _memory.length]];
     }
     if (command[0] == 0xA2 && command.length == 6) {
       return _write(command[1], command.sublist(2)) ? const [0x0A] : null;
@@ -107,8 +105,7 @@ class FakeType2Tag {
           final start = apdu[3] * 4;
           if (start >= _memory.length) return failed;
           return [
-            for (var i = 0; i < apdu[4]; i++)
-              _memory[(start + i) % _memory.length],
+            for (var i = 0; i < apdu[4]; i++) _memory[(start + i) % _memory.length],
             ...ok,
           ];
         }

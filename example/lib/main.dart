@@ -81,11 +81,9 @@ class _NfcDemoState extends State<NfcDemo> {
   }
 
   Future<void> _write() async {
-    final result =
-        await _nfc?.write({'demo': DateTime.now().toIso8601String()});
+    final result = await _nfc?.write({'demo': DateTime.now().toIso8601String()});
     if (result == null) return;
-    setState(
-        () => _note = result.ok ? 'Write OK' : 'Write failed: ${result.error}');
+    setState(() => _note = result.ok ? 'Write OK' : 'Write failed: ${result.error}');
   }
 
   Future<void> _diagnose() async {
@@ -104,8 +102,7 @@ class _NfcDemoState extends State<NfcDemo> {
           SegmentedButton<NfcSource>(
             segments: const [
               ButtonSegment(value: NfcSource.auto, label: Text('Auto')),
-              ButtonSegment(
-                  value: NfcSource.external, label: Text('USB reader')),
+              ButtonSegment(value: NfcSource.external, label: Text('USB reader')),
               ButtonSegment(value: NfcSource.builtIn, label: Text('Built-in')),
             ],
             selected: {_source},
@@ -121,8 +118,12 @@ class _NfcDemoState extends State<NfcDemo> {
           Text(_tag, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
           Wrap(spacing: 8, children: [
-            FilledButton(
-                onPressed: _write, child: const Text('Write test data')),
+            if (_nfc?.isSessionBased ?? false)
+              FilledButton(
+                onPressed: () => _nfc?.scan(),
+                child: const Text('Scan tag'), // iOS: opens the system scan sheet
+              ),
+            FilledButton(onPressed: _write, child: const Text('Write test data')),
             OutlinedButton(onPressed: _diagnose, child: const Text('Diagnose')),
             OutlinedButton(
               onPressed: () => _nfc?.openNfcSettings(),

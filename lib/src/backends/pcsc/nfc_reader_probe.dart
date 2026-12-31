@@ -5,15 +5,15 @@ import 'package:ffi/ffi.dart';
 
 import '../../models/nfc_probe_status.dart';
 
-typedef _EstablishN = Int32 Function(
-    Uint32, Pointer<Void>, Pointer<Void>, Pointer<IntPtr>);
-typedef _EstablishD = int Function(
-    int, Pointer<Void>, Pointer<Void>, Pointer<IntPtr>);
+typedef _EstablishN =
+    Int32 Function(Uint32, Pointer<Void>, Pointer<Void>, Pointer<IntPtr>);
+typedef _EstablishD =
+    int Function(int, Pointer<Void>, Pointer<Void>, Pointer<IntPtr>);
 
-typedef _ListN = Int32 Function(
-    IntPtr, Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint32>);
-typedef _ListD = int Function(
-    int, Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint32>);
+typedef _ListN =
+    Int32 Function(IntPtr, Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint32>);
+typedef _ListD =
+    int Function(int, Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint32>);
 
 typedef _ReleaseN = Int32 Function(IntPtr);
 typedef _ReleaseD = int Function(int);
