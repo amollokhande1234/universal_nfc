@@ -5,6 +5,8 @@ description: >-
   and iOS (Core NFC), picked automatically. Typed tag models, nested JSON data,
   card UID, safe writing and built-in diagnostics.
 version: 2.0.0
+homepage: https://github.com/amollokhande1234/universal_nfc
+repository: https://github.com/amollokhande1234/universal_nfc
 # Platforms shown on pub.dev. Keys only, no values here.
 platforms:
   android:
