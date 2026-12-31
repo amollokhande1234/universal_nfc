@@ -1,4 +1,4 @@
-## 2.0.0
+## 2.0.1
 
 - **macOS support.** PC/SC readers through Apple's PCSC.framework (pure Dart + FFI), same events and
   behaviour as Windows. Built on the new generic `TransportBackend` + `ReaderTransport`.

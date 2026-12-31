@@ -23,7 +23,7 @@ One API to **read and write NFC tags** from a Flutter app on **Windows, macOS, A
 
 ```yaml
 dependencies:
-  universal_nfc: ^2.0.0
+  universal_nfc: ^2.0.1
 ```
 
 ```dart
@@ -427,7 +427,7 @@ flutter pub publish
 
 Tests need no hardware: fake readers and a fake tag drive the whole lifecycle (reader selection, fallback, NFC off, permission, writing).
 
-## Upgrading to 2.0.0
+## Upgrading to 2.0.1
 
 - **No code changes needed.** Windows and Android behave exactly as before.
 - New on macOS and iOS (see the platform flows). On iOS call `nfc.scan()` from a button; use `nfc.isSessionBased` to decide whether to show it.

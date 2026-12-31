@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'universal_nfc'
-  s.version          = '2.0.0'
+  s.version          = '2.0.1'
   s.summary          = 'Read and write NFC tags from Flutter.'
   s.description      = 'The iOS part of universal_nfc: Core NFC reader sessions.'
   s.homepage         = 'https://pub.dev/packages/universal_nfc'

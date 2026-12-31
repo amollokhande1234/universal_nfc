@@ -4,7 +4,7 @@ description: >-
   (PC/SC readers), Android (USB-C reader first, built-in NFC as the fallback)
   and iOS (Core NFC), picked automatically. Typed tag models, nested JSON data,
   card UID, safe writing and built-in diagnostics.
-version: 2.0.0
+version: 2.0.1
 homepage: https://github.com/amollokhande1234/universal_nfc
 repository: https://github.com/amollokhande1234/universal_nfc
 # Platforms shown on pub.dev. Keys only, no values here.
