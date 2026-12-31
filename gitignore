@@ -1,0 +1,5 @@
+# Flutter generated files
+
+.dart_tool/
+build/
+.packages

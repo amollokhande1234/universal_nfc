@@ -1,11 +1,13 @@
 # universal_nfc
 
-One API to **read and write NFC tags** from a Flutter app on **Windows** and **Android**. It picks the right reader by itself and never breaks your app if there is no NFC.
+One API to **read and write NFC tags** from a Flutter app on **Windows, macOS, Android and iOS**. It picks the right reader by itself and never breaks your app if there is no NFC.
 
 | Platform | What it uses                                                                             | Automatically |
 | -------- | ---------------------------------------------------------------------------------------- | ------------- |
 | Windows  | Any PC/SC reader (ACR1552, ACR1252, ACR122U, others)                                     | yes           |
+| macOS    | Any PC/SC reader through Apple's PCSC.framework (Macs have no NFC chip)                  | yes           |
 | Android  | An **external USB-C reader** if one is connected, otherwise the **phone's built-in NFC** | yes           |
+| iOS      | The iPhone's built-in NFC (Core NFC). The user starts each scan: call `nfc.scan()`       | yes           |
 
 - Phones **without an NFC chip** work with a USB-C reader.
 - Phones **with** NFC work without any reader.
@@ -13,7 +15,7 @@ One API to **read and write NFC tags** from a Flutter app on **Windows** and **A
 - No NFC at all, NFC switched off, no permission: the app keeps running and tells you why.
 - Tag data becomes **typed Dart objects** through models you define.
 
-> **Requires Flutter.** The package contains an Android plugin, so it needs the Flutter SDK (use `flutter test`, not `dart test`). Windows code is pure Dart + FFI and works as before.
+> **Requires Flutter.** The package contains Android and iOS plugins, so it needs the Flutter SDK (use `flutter test`, not `dart test`). Windows and macOS code is pure Dart + FFI.
 
 ---
 
@@ -21,7 +23,7 @@ One API to **read and write NFC tags** from a Flutter app on **Windows** and **A
 
 ```yaml
 dependencies:
-  universal_nfc: ^1.0.0
+  universal_nfc: ^2.0.0
 ```
 
 ```dart
@@ -99,6 +101,101 @@ if (!await nfc.isAvailable()) {
   print((await nfc.diagnose()).report());   // plain-language reason and fix
 }
 ```
+
+## Platform flows
+
+Your app code is the same everywhere. These are the flows the package runs for you.
+
+### Windows
+
+```
+start() -> Smart Card service reachable? -> watch for readers (probe 200 ms, scan 1 s)
+        -> reader plugged in -> pick a ReaderProfile by name -> ReaderConnected
+        -> poll card state (250 ms) -> tag -> read (UID, size, pages) -> TagRead
+        -> tag gone for 400 ms -> TagRemoved      reader unplugged -> ReaderDisconnected
+```
+
+### macOS
+
+```
+start() -> PCSC.framework loads? (no: unsupported, app keeps running)
+        -> watch for readers (every 500 ms) -> reader found -> profile by name -> ReaderConnected
+        -> poll tag state (SCardStatus on a direct connection, no tag is powered while waiting)
+        -> tag -> connect, read, disconnect -> TagRead -> tag gone -> TagRemoved
+```
+
+Same events and behaviour as Windows. Macs have no NFC chip, so a USB reader is always needed.
+
+### Android
+
+```
+start() -> USB reader connected and allowed?  yes -> use it
+                                              not allowed yet -> prompt once, built-in meanwhile
+        -> otherwise phone NFC present and on? yes -> use built-in NFC (reader mode)
+        -> otherwise wait and report why (never throws)
+        -> read/write the same way on both; plug/unplug switches by itself
+```
+
+### iOS (session based)
+
+iOS cannot read NFC silently. Every scan is started by the app and shows the system "Ready to scan" sheet. This is the **only** flow that needs one extra call:
+
+```
+start()  -> device can read NFC? (iPhone 7+)  no -> unsupported, app keeps running
+         -> reader "iPhone NFC" shown as connected, state: listening   (no sheet yet)
+
+scan()   -> system sheet opens ("Hold your iPhone near the tag")
+         -> tag held to the phone -> TagDetected -> read -> TagRead
+         -> sheet closes -> TagRemoved -> state: listening
+         (user cancels: nothing happens, no error; the sheet also times out after about 60 s)
+
+write()  -> sheet opens by itself ("Hold your iPhone near the tag to write")
+         -> tag held -> capacity check, write, read back, verify -> sheet closes
+         -> TagWritten (or a clear failure: too big, cancelled, no tag in time)
+```
+
+```dart
+if (nfc.isSessionBased) {                       // true only on iOS
+  FilledButton(onPressed: () => nfc.scan(), child: const Text('Scan tag'));
+}
+```
+
+`nfc.scan()` is safe to call everywhere: on Windows, macOS and Android reading is continuous, so it does nothing and returns whether NFC is available.
+
+|                | Windows       | macOS               | Android                      | iOS                            |
+| -------------- | ------------- | ------------------- | ---------------------------- | ------------------------------ |
+| Reader         | PC/SC USB     | PC/SC USB           | USB-C reader, else phone NFC | phone NFC                      |
+| Reading starts | automatically | automatically       | automatically                | `scan()`                       |
+| Tag removal    | polled        | polled              | polled                       | the sheet closes after one tag |
+| Hot-plug       | yes           | yes                 | yes                          | not applicable                 |
+| Extra setup    | none          | sandbox entitlement | none                         | capability + Info.plist        |
+
+## macOS setup
+
+1. Plug in a USB reader. macOS has a built-in driver for many readers; for others install the vendor driver.
+2. If your app is **sandboxed** (Flutter macOS apps are by default), add this to `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`:
+
+```xml
+<key>com.apple.security.smartcard</key>
+<true/>
+```
+
+3. Nothing else. `diagnose()` says what is missing (no PC/SC, no reader).
+
+## iOS setup
+
+1. Requires an iPhone 7 or newer (iPads and the simulator cannot read tags) and iOS 13 or newer.
+2. In Xcode, select the Runner target, "Signing & Capabilities", add **Near Field Communication Tag Reading**.
+3. In `ios/Runner/Info.plist` add the reason shown to the user:
+
+```xml
+<key>NFCReaderUsageDescription</key>
+<string>Scan NFC tags to load their data.</string>
+```
+
+4. Needs a real Apple developer team for the capability. Tags must be NTAG / MIFARE Ultralight (Type 2).
+
+If a scan fails with "Missing required entitlement", step 2 is missing; `diagnose()` points to it.
 
 ## Android setup
 
@@ -330,6 +427,13 @@ flutter pub publish
 
 Tests need no hardware: fake readers and a fake tag drive the whole lifecycle (reader selection, fallback, NFC off, permission, writing).
 
+## Upgrading to 2.0.0
+
+- **No code changes needed.** Windows and Android behave exactly as before.
+- New on macOS and iOS (see the platform flows). On iOS call `nfc.scan()` from a button; use `nfc.isSessionBased` to decide whether to show it.
+- New methods: `scan()`, `isSessionBased`. `write()` on iOS opens the scan sheet by itself.
+- iOS needs the NFC capability and `NFCReaderUsageDescription`; macOS sandboxed apps need `com.apple.security.smartcard`.
+
 ## Upgrading to 0.6.0
 
 - The package now needs the Flutter SDK. Flutter apps need no code changes; use `flutter test` / `flutter analyze`.
@@ -342,5 +446,7 @@ Tests need no hardware: fake readers and a fake tag drive the whole lifecycle (r
 - Built-in NFC needs the app in the foreground and reads NFC-A (Type 2: NTAG, Ultralight) tags.
 - USB readers must be CCID class (ACR1552: yes; ACR122U may not be). The reader's contactless side is assumed to be slot 0.
 - A tag swapped within the 400 ms removal debounce is not re-read.
-- iOS is not supported yet.
+- Linux is not supported yet (it fails soft). It would reuse the macOS PC/SC approach.
+- iOS reads one tag per scan and needs the user to start the scan; it cannot detect a tag being removed (the sheet closes after the read).
+- The macOS and iOS code is tested through fakes; confirm it on a real Mac with a reader and a real iPhone.
 - The Android code is tested with fakes; confirm it on a real phone and reader before shipping (see the example app).
