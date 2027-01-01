@@ -8,32 +8,41 @@ import '../transport/reader_transport.dart';
 
 // macOS PC/SC (PCSC.framework). On macOS a DWORD is 32 bits unsigned and a LONG
 // (also SCARDCONTEXT and SCARDHANDLE) is 32 bits signed.
-typedef _EstablishN = Int32 Function(Uint32, Pointer<Void>, Pointer<Void>, Pointer<Int32>);
-typedef _EstablishD = int Function(int, Pointer<Void>, Pointer<Void>, Pointer<Int32>);
+typedef _EstablishN = Int32 Function(
+    Uint32, Pointer<Void>, Pointer<Void>, Pointer<Int32>);
+typedef _EstablishD = int Function(
+    int, Pointer<Void>, Pointer<Void>, Pointer<Int32>);
 typedef _ReleaseN = Int32 Function(Int32);
 typedef _ReleaseD = int Function(int);
-typedef _ListN = Int32 Function(Int32, Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>);
-typedef _ListD = int Function(int, Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>);
-typedef _ConnectN = Int32 Function(Int32, Pointer<Utf8>, Uint32, Uint32, Pointer<Int32>, Pointer<Uint32>);
-typedef _ConnectD = int Function(int, Pointer<Utf8>, int, int, Pointer<Int32>, Pointer<Uint32>);
+typedef _ListN = Int32 Function(
+    Int32, Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>);
+typedef _ListD = int Function(
+    int, Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>);
+typedef _ConnectN = Int32 Function(
+    Int32, Pointer<Utf8>, Uint32, Uint32, Pointer<Int32>, Pointer<Uint32>);
+typedef _ConnectD = int Function(
+    int, Pointer<Utf8>, int, int, Pointer<Int32>, Pointer<Uint32>);
 typedef _DisconnectN = Int32 Function(Int32, Uint32);
 typedef _DisconnectD = int Function(int, int);
-typedef _TransmitN = Int32 Function(
-  Int32, Pointer<Uint8>, Pointer<Uint8>, Uint32, Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint32>);
-typedef _TransmitD = int Function(
-  int, Pointer<Uint8>, Pointer<Uint8>, int, Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint32>);
-typedef _StatusN = Int32 Function(
-  Int32, Pointer<Uint8>, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint8>, Pointer<Uint32>);
-typedef _StatusD = int Function(
-  int, Pointer<Uint8>, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint8>, Pointer<Uint32>);
+typedef _TransmitN = Int32 Function(Int32, Pointer<Uint8>, Pointer<Uint8>,
+    Uint32, Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint32>);
+typedef _TransmitD = int Function(int, Pointer<Uint8>, Pointer<Uint8>, int,
+    Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint32>);
+typedef _StatusN = Int32 Function(Int32, Pointer<Uint8>, Pointer<Uint32>,
+    Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint8>, Pointer<Uint32>);
+typedef _StatusD = int Function(int, Pointer<Uint8>, Pointer<Uint32>,
+    Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint8>, Pointer<Uint32>);
 
 class _Api {
   _Api(DynamicLibrary lib)
-      : establish = lib.lookupFunction<_EstablishN, _EstablishD>('SCardEstablishContext'),
-        release = lib.lookupFunction<_ReleaseN, _ReleaseD>('SCardReleaseContext'),
+      : establish = lib
+            .lookupFunction<_EstablishN, _EstablishD>('SCardEstablishContext'),
+        release =
+            lib.lookupFunction<_ReleaseN, _ReleaseD>('SCardReleaseContext'),
         list = lib.lookupFunction<_ListN, _ListD>('SCardListReaders'),
         connect = lib.lookupFunction<_ConnectN, _ConnectD>('SCardConnect'),
-        disconnect = lib.lookupFunction<_DisconnectN, _DisconnectD>('SCardDisconnect'),
+        disconnect =
+            lib.lookupFunction<_DisconnectN, _DisconnectD>('SCardDisconnect'),
         transmit = lib.lookupFunction<_TransmitN, _TransmitD>('SCardTransmit'),
         status = lib.lookupFunction<_StatusN, _StatusD>('SCardStatus');
 
@@ -56,7 +65,8 @@ class _Api {
 /// macOS, library missing, sandbox without the smart card entitlement, reader
 /// unplugged), so it can never break the app.
 class MacPcscTransport implements ReaderTransport {
-  MacPcscTransport({this.libraryPath = '/System/Library/Frameworks/PCSC.framework/PCSC'});
+  MacPcscTransport(
+      {this.libraryPath = '/System/Library/Frameworks/PCSC.framework/PCSC'});
 
   final String libraryPath;
 
@@ -179,7 +189,8 @@ class MacPcscTransport implements ReaderTransport {
         }
         final bytes = buffer.asTypedList(sizePtr.value);
         return [
-          for (final name in parseReaderList(bytes)) ReaderEndpoint(id: name, name: name),
+          for (final name in parseReaderList(bytes))
+            ReaderEndpoint(id: name, name: name),
         ];
       } finally {
         calloc.free(buffer);
@@ -193,33 +204,11 @@ class MacPcscTransport implements ReaderTransport {
 
   @override
   Future<bool> open(String id) async {
-    final api = _load();
-    if (api == null) {
-      return false;
-    }
     await close();
-    final name = id.toNativeUtf8();
-    final handle = calloc<Int32>();
-    final protocol = calloc<Uint32>();
-    try {
-      if (!_ensureContext(api)) {
-        return false;
-      }
-      // Direct mode: a handle to the reader itself, valid with or without a tag.
-      final rc = api.connect(_context, name, _shareDirect, 0, handle, protocol);
-      if (rc != 0) {
-        return false;
-      }
-      _direct = handle.value;
-      _readerName = id;
-      return true;
-    } catch (_) {
-      return false;
-    } finally {
-      calloc.free(name);
-      calloc.free(handle);
-      calloc.free(protocol);
-    }
+    final readers = await listReaders();
+    if (!readers.any((r) => r.id == id)) return false;
+    _readerName = id;
+    return true;
   }
 
   String? _readerName;
@@ -245,31 +234,32 @@ class MacPcscTransport implements ReaderTransport {
 
   @override
   Future<int?> slotStatus() async {
+    final readers = await listReaders();
     final api = _api;
-    if (api == null || _direct == 0) {
-      return null;
-    }
-    final nameBuf = calloc<Uint8>(256);
-    final nameLen = calloc<Uint32>()..value = 256;
-    final state = calloc<Uint32>();
+    final readerName = _readerName;
+    if (api == null || readerName == null || _context == 0) return null;
+    if (!readers.any((r) => r.id == readerName)) return null; // unplugged
+    final name = readerName.toNativeUtf8();
+    final handle = calloc<Int32>();
     final protocol = calloc<Uint32>();
-    final atr = calloc<Uint8>(33);
-    final atrLen = calloc<Uint32>()..value = 33;
     try {
-      final rc = api.status(_direct, nameBuf, nameLen, state, protocol, atr, atrLen);
-      if (rc != 0) {
-        return null; // reader gone or service restarted
+      final rc = api.connect(
+          _context, name, _shareShared, _protocolT0T1, handle, protocol);
+      if (rc == 0) {
+        api.disconnect(handle.value, _leaveCard);
+        return 0; // card present
       }
-      return statePresent(state.value) ? 0 : 2;
-    } catch (_) {
-      return null;
+      final code = rc & 0xFFFFFFFF;
+      if (code == 0x80100009 || code == 0x80100017) return null; // reader gone
+      if (code == 0x8010000B) return 0; // card in use
+      if (code != 0x8010000C && code != 0x80100069) {
+        print('[NFC mac] connect failed: 0x${code.toRadixString(16)}');
+      }
+      return 2; // no card
     } finally {
-      calloc.free(nameBuf);
-      calloc.free(nameLen);
-      calloc.free(state);
+      calloc.free(name);
+      calloc.free(handle);
       calloc.free(protocol);
-      calloc.free(atr);
-      calloc.free(atrLen);
     }
   }
 
@@ -290,7 +280,8 @@ class MacPcscTransport implements ReaderTransport {
     final handle = calloc<Int32>();
     final protocol = calloc<Uint32>();
     try {
-      final rc = api.connect(_context, name, _shareShared, _protocolT0T1, handle, protocol);
+      final rc = api.connect(
+          _context, name, _shareShared, _protocolT0T1, handle, protocol);
       if (rc != 0) {
         return null;
       }
@@ -336,7 +327,8 @@ class MacPcscTransport implements ReaderTransport {
       pciWords[0] = _cardProtocol;
       pciWords[1] = 8;
 
-      final rc = api.transmit(_card, pci, send, apdu.length, nullptr.cast<Uint8>(), recv, recvLen);
+      final rc = api.transmit(
+          _card, pci, send, apdu.length, nullptr.cast<Uint8>(), recv, recvLen);
       if (rc != 0 || recvLen.value < 2) {
         return null;
       }
